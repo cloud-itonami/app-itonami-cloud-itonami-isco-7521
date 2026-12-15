@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isco-7521
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.woodtreatmentfacilitycoordination.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isco-7521")
+  (:iri-base "https://itonami.cloud/ns/wood-treatment-facility-coordination#")
+
+  (class :wood-treatment-facility-coordination/TreatmentFacility
+    (:extends [:kotoba/Resource])
+    (:implements [:wood-treatment-facility-coordination/DomainGovernedArtifact])
+    (:primary-key :wood-treatment-facility-coordination/facilityId)
+    (:required [:wood-treatment-facility-coordination/facilityId :wood-treatment-facility-coordination/facilityName :wood-treatment-facility-coordination/capacityCubicMeters :wood-treatment-facility-coordination/operatingSince :wood-treatment-facility-coordination/isActive])
+    (:invariant "The actor must traverse states in order: :intake -> :advise -> :govern -> :decide, with :commit only reachable when :ok? is true and :reques")
+    (:meaning "State-graph actor orchestrating the intake-advise-govern-decide-commit pipeline for wood-treatment facility coordination."))
+
+  (class :wood-treatment-facility-coordination/TreatmentTask
+    (:extends [:kotoba/Resource])
+    (:implements [:wood-treatment-facility-coordination/DomainGovernedArtifact])
+    (:primary-key :wood-treatment-facility-coordination/taskId)
+    (:required [:wood-treatment-facility-coordination/taskId :wood-treatment-facility-coordination/taskType :wood-treatment-facility-coordination/scheduledStart :wood-treatment-facility-coordination/scheduledEnd :wood-treatment-facility-coordination/status :wood-treatment-facility-coordination/priorityLevel :wood-treatment-facility-coordination/facilityId :wood-treatment-facility-coordination/policyId])
+    (:invariant "No treatment task may be committed to :ok? state unless all active governor policies with enforcementLevel 'mandatory' or 'hard-stop' have b")
+    (:meaning "Independent governance layer that enforces worker-safety, environmental-safety, and industrial-continuity policies before any actor decision"))
+
+  (class :wood-treatment-facility-coordination/CrewMember
+    (:extends [:kotoba/Resource])
+    (:implements [:wood-treatment-facility-coordination/DomainGovernedArtifact])
+    (:primary-key :wood-treatment-facility-coordination/crewMemberId)
+    (:required [:wood-treatment-facility-coordination/crewMemberId :wood-treatment-facility-coordination/crewMemberName :wood-treatment-facility-coordination/certificationLevel :wood-treatment-facility-coordination/hireDate :wood-treatment-facility-coordination/isAvailable :wood-treatment-facility-coordination/taskId])
+    (:invariant "The advisor must not propose a task assignment that exceeds the facility's capacityCubicMeters or assigns a crew member with isAvailable set")
+    (:meaning "Advisory component that evaluates crew availability, facility capacity, and supply readiness to propose optimal task scheduling."))
+
+  (class :wood-treatment-facility-coordination/SupplyOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:wood-treatment-facility-coordination/DomainGovernedArtifact])
+    (:primary-key :wood-treatment-facility-coordination/supplyOrderId)
+    (:required [:wood-treatment-facility-coordination/supplyOrderId :wood-treatment-facility-coordination/materialType :wood-treatment-facility-coordination/quantity :wood-treatment-facility-coordination/orderedAt :wood-treatment-facility-coordination/isFulfilled :wood-treatment-facility-coordination/taskId])
+    (:invariant "Once an AuditLedgerEntry has isImmutable set to true, no subsequent action may modify its recordedAt, actorState, or decisionOutcome fields.")
+    (:meaning "Immutable append-only record of all actor state transitions, governor decisions, and human-in-the-loop approvals for regulatory traceability"))
+
+  (class :wood-treatment-facility-coordination/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:wood-treatment-facility-coordination/DomainGovernedArtifact])
+    (:primary-key :wood-treatment-facility-coordination/ledgerEntryId)
+    (:required [:wood-treatment-facility-coordination/ledgerEntryId :wood-treatment-facility-coordination/actorState :wood-treatment-facility-coordination/decisionOutcome :wood-treatment-facility-coordination/recordedAt :wood-treatment-facility-coordination/isImmutable :wood-treatment-facility-coordination/taskId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable record in the audit ledger capturing governor decisions, actor state transitions, and human-in-the-loop approvals."))
+
+  (class :wood-treatment-facility-coordination/GovernorPolicy
+    (:extends [:kotoba/Resource])
+    (:implements [:wood-treatment-facility-coordination/DomainGovernedArtifact])
+    (:primary-key :wood-treatment-facility-coordination/policyId)
+    (:required [:wood-treatment-facility-coordination/policyId :wood-treatment-facility-coordination/policyName :wood-treatment-facility-coordination/policyCategory :wood-treatment-facility-coordination/enforcementLevel :wood-treatment-facility-coordination/isActive])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A policy rule enforced by the WoodTreatCoordGovernor to gate actor decisions and ensure safety and compliance."))
+
+  (relation :wood-treatment-facility-coordination/facilityHostsTask
+    (:from :wood-treatment-facility-coordination/TreatmentFacility)
+    (:to :wood-treatment-facility-coordination/TreatmentTask)
+    (:foreign-key :wood-treatment-facility-coordination/facilityId))
+
+  (relation :wood-treatment-facility-coordination/taskAssignedToCrew
+    (:from :wood-treatment-facility-coordination/TreatmentTask)
+    (:to :wood-treatment-facility-coordination/CrewMember)
+    (:foreign-key :wood-treatment-facility-coordination/taskId))
+
+  (relation :wood-treatment-facility-coordination/taskRequiresSupply
+    (:from :wood-treatment-facility-coordination/TreatmentTask)
+    (:to :wood-treatment-facility-coordination/SupplyOrder)
+    (:foreign-key :wood-treatment-facility-coordination/taskId))
+
+  (relation :wood-treatment-facility-coordination/governorPolicyGovernsTask
+    (:from :wood-treatment-facility-coordination/GovernorPolicy)
+    (:to :wood-treatment-facility-coordination/TreatmentTask)
+    (:foreign-key :wood-treatment-facility-coordination/policyId))
+
+  (relation :wood-treatment-facility-coordination/actorStateRecordedInLedger
+    (:from :wood-treatment-facility-coordination/TreatmentTask)
+    (:to :wood-treatment-facility-coordination/AuditLedgerEntry)
+    (:foreign-key :wood-treatment-facility-coordination/taskId))
+
+  (action :wood-treatment-facility-coordination/schedule-treatment-task
+    (:target :wood-treatment-facility-coordination/TreatmentTask)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new treatment task with scheduled start/end times and assigns it to a facility."))
+
+  (action :wood-treatment-facility-coordination/assign-crew-to-task
+    (:target :wood-treatment-facility-coordination/TreatmentTask)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Links a crew member to an existing treatment task for execution."))
+
+  (action :wood-treatment-facility-coordination/place-supply-order
+    (:target :wood-treatment-facility-coordination/SupplyOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new supply order for materials needed by a treatment task."))
+
+  (action :wood-treatment-facility-coordination/record-governor-decision
+    (:target :wood-treatment-facility-coordination/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable entry to the audit ledger capturing a governor decision outcome."))
+
+  (action :wood-treatment-facility-coordination/escalate-for-approval
+    (:target :wood-treatment-facility-coordination/TreatmentTask)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Flags a treatment task for human-in-the-loop approval when the governor detects a hard-stop condition."))
+
+)
